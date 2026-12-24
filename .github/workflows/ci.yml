@@ -1,0 +1,32 @@
+name: Moderation foundation checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+      - run: npm install --global npm@12.2.3
+      - run: node --version && npm --version
+      - run: npm ci
+      - run: npm audit
+      - run: npm run prisma:generate
+      - run: cp .env.example .env
+      - run: docker compose up -d --wait postgres
+      - run: docker compose ps
+      - run: npm run prisma:migrate:deploy
+      - run: npm run check
+      - if: always()
+        run: docker compose down -v

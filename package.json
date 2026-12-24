@@ -1,0 +1,73 @@
+{
+  "name": "chalant-moderation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.24.x",
+    "npm": "12.2.x"
+  },
+  "packageManager": "npm@12.2.3",
+  "overrides": {
+    "effect": "3.22.1"
+  },
+  "scripts": {
+    "prebuild": "prisma generate",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/src/main.js",
+    "start:dev": "tsx watch src/main.ts",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.ts\" \"*.{json,js,mjs,cjs,ts,yml,yaml}\" \".github/**/*.yml\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.ts\" \"*.{json,js,mjs,cjs,ts,yml,yaml}\" \".github/**/*.yml\"",
+    "lint": "eslint src test scripts prisma.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.build.json",
+    "test": "tsx --test test/config.spec.ts test/db-safety.spec.ts test/health.spec.ts test/http.spec.ts test/phase1-domain.spec.ts test/policy-management.spec.ts test/phase2-case-domain.spec.ts test/case-management.spec.ts test/community-report-intake.spec.ts test/community-decision-workflow.spec.ts test/local-synthetic-auth.spec.ts test/local-synthetic-http.spec.ts test/enforcement.spec.ts test/context-module.spec.ts test/decision-pipeline.spec.ts test/decision-repository.spec.ts test/assessment-evidence.spec.ts test/appeals-shadow.spec.ts test/synthetic-context-access.spec.ts test/identity-resolution.spec.ts test/vertical-slice.spec.ts test/authenticated-workflow.spec.ts test/local-integrations.spec.ts test/synthetic-rollout.spec.ts test/synthetic-connectors.spec.ts",
+    "prisma:generate": "prisma generate",
+    "prisma:validate": "prisma validate",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "test:chat-paired": "tsx scripts/paired-chat-report-smoke.ts",
+    "test:local-integrations-db": "tsx scripts/local-integrations-db-smoke.ts",
+    "test:connected-db": "tsx scripts/connected-workflow-db-smoke.ts && tsx scripts/local-integrations-db-smoke.ts && tsx scripts/synthetic-readiness-db-smoke.ts && tsx scripts/core-engine-db-smoke.ts && tsx scripts/case-connectors-db-smoke.ts",
+    "test:community-policy-paired": "tsx scripts/community-policy-closure-smoke.ts",
+    "test:db": "tsx scripts/db-smoke.ts && tsx scripts/policy-db-smoke.ts && tsx scripts/case-db-smoke.ts && tsx scripts/enforcement-db-smoke.ts && tsx scripts/decision-db-smoke.ts && tsx scripts/community-inbox-db-smoke.ts && tsx scripts/appeal-db-smoke.ts && tsx scripts/connected-workflow-db-smoke.ts && tsx scripts/local-integrations-db-smoke.ts && tsx scripts/synthetic-readiness-db-smoke.ts && tsx scripts/core-engine-db-smoke.ts && tsx scripts/case-connectors-db-smoke.ts",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build && npm run prisma:validate && npm run test:db",
+    "prisma:format": "prisma format"
+  },
+  "dependencies": {
+    "@nestjs/common": "12.6.3",
+    "@nestjs/config": "12.1.1",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-express": "12.6.3",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.14.2",
+    "dotenv": "17.2.3",
+    "helmet": "8.1.0",
+    "pg": "8.16.3",
+    "prisma": "7.10.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@nestjs/testing": "12.6.3",
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.15.5",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "globals": "16.5.0",
+    "prettier": "3.10.2",
+    "prom-client": "15.1.3",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true
+  }
+}

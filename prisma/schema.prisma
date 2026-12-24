@@ -1,0 +1,706 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PolicyLayer {
+  L0_PLATFORM
+  L1_CONTEXTUAL_PLATFORM
+  L2_DOMAIN_GOVERNANCE
+}
+
+enum PolicyLifecycleStatus {
+  DRAFT
+  ACTIVE
+  RETIRED
+}
+
+enum PolicyAuditAction {
+  POLICY_CREATED
+  VERSION_CREATED
+  STATUS_CHANGED
+}
+
+enum SyntheticAppealStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  RESOLVED
+}
+
+enum SyntheticAppealAuditAction {
+  APPEAL_SUBMITTED
+  INDEPENDENT_REVIEW_ASSIGNED
+  APPEAL_RESOLVED
+  CORRECTIVE_REQUEST_RECORDED
+  OWNER_RECEIPT_RECORDED
+}
+
+enum SyntheticCommunityIntakeStatus {
+  PENDING
+  RETRYABLE_FAILURE
+  ACCEPTED
+  TERMINAL_FAILURE
+}
+
+enum SyntheticCommunityIntakeEventType {
+  RECEIVED
+  ATTEMPTED
+  ACCEPTED
+  RETRY_SCHEDULED
+  TERMINAL_FAILURE
+}
+
+enum SyntheticCaseStatus {
+  OPEN
+  CLOSED
+}
+
+enum SyntheticCasePurpose {
+  TEST_ONLY
+}
+
+enum CaseSubjectKind {
+  CONTENT
+  INTERACTION
+  BEHAVIOR
+  INDIVIDUAL_ACTOR
+  COLLECTIVE_ENTITY
+}
+
+enum CaseAuditAction {
+  CASE_CREATED
+  CASE_CREATE_REPLAY
+  CASE_READ
+  SUBJECT_ASSOCIATED
+  SOURCE_REFERENCE_ASSOCIATED
+  CASE_ASSIGNED
+  CASE_CLOSED
+  CASE_REOPENED
+  CASE_DUPLICATE_LINKED
+  CASE_RELATED_LINKED
+  EVIDENCE_REFERENCE_ADDED
+  EVIDENCE_REFERENCES_READ
+  AUTHORIZATION_DENIED
+}
+
+enum CaseAuditOutcome {
+  ALLOWED
+  DENIED
+}
+
+enum CaseAction {
+  READ_CASE
+  CREATE_CASE
+  ASSOCIATE_SUBJECT
+  ASSOCIATE_SOURCE
+  ASSIGN_CASE
+  CLOSE_CASE
+  REOPEN_CASE
+  RELATE_CASE
+  ADD_EVIDENCE_REFERENCE
+  READ_EVIDENCE_REFERENCE
+}
+
+enum SyntheticEnforcementDomain {
+  CHAT_TEST
+  COMMUNITY_TEST
+}
+
+enum SyntheticEnforcementAction {
+  RECORD_CHAT_REVIEW_MARKER
+  RECORD_COMMUNITY_REVIEW_MARKER
+}
+
+enum SyntheticEnforcementScope {
+  MESSAGE_REFERENCE
+  ENTITY_REFERENCE
+}
+
+enum SyntheticEnforcementStatus {
+  PENDING
+  IN_PROGRESS
+  PARTIALLY_APPLIED
+  APPLIED
+  FAILED
+  STALE
+  SUPERSEDED
+}
+
+enum SyntheticEnforcementReceiptOutcome {
+  PARTIALLY_APPLIED
+  APPLIED
+  FAILED
+  STALE
+}
+
+enum SyntheticEnforcementAuditAction {
+  OPERATION_CREATED
+  OPERATION_CREATE_REPLAY
+  OPERATION_READ
+  ATTEMPT_STARTED
+  RECEIPT_RECORDED
+  RECEIPT_IGNORED
+  RETRY_SCHEDULED
+  RECONCILIATION_REQUESTED
+  OPERATION_SUPERSEDED
+  AUTHORIZATION_DENIED
+}
+
+enum SyntheticEnforcementRequestedAction {
+  ISSUE_OPERATION
+  READ_OPERATION
+  EXECUTE_OPERATION
+  RECEIVE_ADAPTER_RECEIPT
+  SCHEDULE_RETRY
+  RECONCILE_OPERATION
+  SUPERSEDE_OPERATION
+  READ_METRICS
+}
+
+enum SyntheticDecisionAuditType {
+  CONTEXT_ACCESS_RECORDED
+  DECISION_RECORDED
+  DECISION_REPLAYED
+  IDEMPOTENCY_CONFLICT
+  DECISION_SUPERSEDED
+}
+
+model FoundationProbe {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("foundation_probe")
+}
+
+model SyntheticDecisionRecord {
+  id                        String                        @id @default(uuid()) @db.Uuid
+  decisionId                String                        @unique @map("decision_id") @db.VarChar(128)
+  requestRef                String                        @map("request_ref") @db.VarChar(128)
+  idempotencyKey            String                        @map("idempotency_key") @db.VarChar(128)
+  callerRef                 String                        @map("caller_ref") @db.VarChar(128)
+  subjectRef                String                        @map("subject_ref") @db.VarChar(128)
+  subjectRevision           String                        @map("subject_revision") @db.VarChar(128)
+  sourceRef                 String                        @map("source_ref") @db.VarChar(128)
+  sourceRevision            String                        @map("source_revision") @db.VarChar(128)
+  assessmentId              String                        @map("assessment_id") @db.VarChar(128)
+  policyId                  String                        @map("policy_id") @db.VarChar(128)
+  policyVersion             Int                           @map("policy_version")
+  policyBindings            Json                          @map("policy_bindings")
+  policySnapshotFingerprint String                        @map("policy_snapshot_fingerprint") @db.VarChar(128)
+  contextStatus             String                        @map("context_status") @db.VarChar(32)
+  evidenceIntegrity         Json                          @map("evidence_integrity")
+  outcome                   String                        @db.VarChar(48)
+  evaluation                Json
+  requestFingerprint        String                        @map("request_fingerprint") @db.VarChar(64)
+  supersedesDecisionId      String?                       @map("supersedes_decision_id") @db.VarChar(128)
+  caseKey                   String?                       @map("case_key") @db.VarChar(128)
+  caseRevision              Int?                          @map("case_revision")
+  case                      SyntheticCase?                @relation(fields: [caseKey], references: [caseKey], onDelete: Restrict)
+  syntheticOnly             Boolean                       @default(true) @map("synthetic_only")
+  createdAt                 DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  assessment                SyntheticAssessmentRecord?
+  auditEvents               SyntheticDecisionAuditEvent[]
+  shadowProposal            SyntheticShadowProposal?
+
+  @@unique([callerRef, subjectRef, sourceRef, idempotencyKey], map: "synthetic_decision_request_unique")
+  @@index([callerRef, subjectRef, createdAt])
+  @@index([supersedesDecisionId])
+  @@map("synthetic_decision_record")
+}
+
+model SyntheticAssessmentRecord {
+  id              String                  @id @default(uuid()) @db.Uuid
+  assessmentId    String                  @unique @map("assessment_id") @db.VarChar(128)
+  decisionId      String                  @unique @map("decision_id") @db.VarChar(128)
+  status          String                  @db.VarChar(32)
+  findingCount    Int                     @map("finding_count")
+  findingOutcomes Json                    @map("finding_outcomes")
+  providerRef     String                  @map("provider_ref") @db.VarChar(128)
+  providerVersion String                  @map("provider_version") @db.VarChar(32)
+  ruleVersion     String                  @map("rule_version") @db.VarChar(128)
+  completeness    String                  @db.VarChar(16)
+  uncertainty     String                  @db.VarChar(16)
+  sourceRef       String                  @map("source_ref") @db.VarChar(128)
+  sourceRevision  String                  @map("source_revision") @db.VarChar(128)
+  syntheticOnly   Boolean                 @default(true) @map("synthetic_only")
+  createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  decision        SyntheticDecisionRecord @relation(fields: [decisionId], references: [decisionId], onDelete: Restrict)
+  findings        SyntheticFindingRecord[]
+
+  @@map("synthetic_assessment_record")
+}
+
+model SyntheticShadowProposal {
+  simulationId   String @id @map("simulation_id") @db.VarChar(128)
+  decisionId     String @unique @map("decision_id") @db.VarChar(128)
+  subjectRef     String @map("subject_ref") @db.VarChar(128)
+  sourceRevision String @map("source_revision") @db.VarChar(128)
+  policyId       String @map("policy_id") @db.VarChar(128)
+  policyVersion  Int @map("policy_version")
+  proposedAction String @map("proposed_action") @db.VarChar(32)
+  explanationRef String @map("explanation_ref") @db.VarChar(128)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  decision       SyntheticDecisionRecord @relation(fields: [decisionId], references: [decisionId], onDelete: Restrict)
+
+  @@map("synthetic_shadow_proposal")
+}
+
+model SyntheticFindingRecord {
+  id             String @id @default(uuid()) @db.Uuid
+  assessmentId   String @map("assessment_id") @db.VarChar(128)
+  ordinal        Int
+  categoryId     String @map("category_id") @db.VarChar(128)
+  outcome        String @db.VarChar(16)
+  sourceRef      String @map("source_ref") @db.VarChar(128)
+  sourceRevision String @map("source_revision") @db.VarChar(128)
+  syntheticOnly Boolean @default(true) @map("synthetic_only")
+  assessment    SyntheticAssessmentRecord @relation(fields: [assessmentId], references: [assessmentId], onDelete: Restrict)
+
+  @@unique([assessmentId, ordinal])
+  @@map("synthetic_finding_record")
+}
+
+model SyntheticDecisionAuditEvent {
+  id               String                     @id @default(uuid()) @db.Uuid
+  decisionRecordId String                     @map("decision_record_id") @db.Uuid
+  sequence         Int
+  eventType        SyntheticDecisionAuditType @map("event_type")
+  callerRef        String                     @map("caller_ref") @db.VarChar(128)
+  requestRef       String                     @map("request_ref") @db.VarChar(128)
+  decisionId       String?                    @map("decision_id") @db.VarChar(128)
+  contextStatus    String                     @map("context_status") @db.VarChar(32)
+  fieldsRequested  Json                       @map("fields_requested")
+  outcome          String                     @db.VarChar(64)
+  syntheticOnly    Boolean                    @default(true) @map("synthetic_only")
+  occurredAt       DateTime                   @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  decision         SyntheticDecisionRecord    @relation(fields: [decisionRecordId], references: [id], onDelete: Restrict)
+
+  @@unique([decisionRecordId, sequence])
+  @@index([decisionRecordId, occurredAt])
+  @@map("synthetic_decision_audit_event")
+}
+
+model PolicyDefinition {
+  id          String               @id @default(uuid()) @db.Uuid
+  key         String               @unique @db.VarChar(128)
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  versions    PolicyVersion[]
+  states      PolicyVersionState[]
+  auditEvents PolicyAuditEvent[]
+
+  @@map("policy_definition")
+}
+
+model PolicyVersion {
+  id          String              @id @default(uuid()) @db.Uuid
+  policyId    String              @map("policy_id") @db.Uuid
+  version     Int
+  layer       PolicyLayer
+  priority    Int
+  scope       Json
+  document    Json
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  policy      PolicyDefinition    @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  state       PolicyVersionState?
+  auditEvents PolicyAuditEvent[]
+
+  @@unique([policyId, version])
+  @@unique([policyId, id])
+  @@map("policy_version")
+}
+
+model PolicyVersionState {
+  id              String                @id @default(uuid()) @db.Uuid
+  policyId        String                @map("policy_id") @db.Uuid
+  policyVersionId String                @unique @map("policy_version_id") @db.Uuid
+  status          PolicyLifecycleStatus @default(DRAFT)
+  revision        Int                   @default(1)
+  updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  policy          PolicyDefinition      @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  version         PolicyVersion         @relation(fields: [policyId, policyVersionId], references: [policyId, id], onDelete: Restrict)
+
+  @@unique([policyId, policyVersionId])
+  @@index([policyId, status])
+  @@map("policy_version_state")
+}
+
+model PolicyAuditEvent {
+  id              String                 @id @default(uuid()) @db.Uuid
+  policyId        String                 @map("policy_id") @db.Uuid
+  policyVersionId String?                @map("policy_version_id") @db.Uuid
+  action          PolicyAuditAction
+  actorRef        String                 @map("actor_ref") @db.VarChar(255)
+  fromStatus      PolicyLifecycleStatus? @map("from_status")
+  toStatus        PolicyLifecycleStatus? @map("to_status")
+  reason          String?                @db.VarChar(512)
+  correlationId   String?                @map("correlation_id") @db.VarChar(128)
+  createdAt       DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  policy          PolicyDefinition       @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  version         PolicyVersion?         @relation(fields: [policyId, policyVersionId], references: [policyId, id], onDelete: Restrict)
+
+  @@index([policyId, createdAt])
+  @@index([policyVersionId, createdAt])
+  @@map("policy_audit_event")
+}
+
+model SyntheticCase {
+  id                 String                     @id @default(uuid()) @db.Uuid
+  caseKey            String                     @unique @map("case_key") @db.VarChar(128)
+  status             SyntheticCaseStatus        @default(OPEN)
+  purpose            SyntheticCasePurpose       @default(TEST_ONLY)
+  assignedToRef      String?                    @map("assigned_to_ref") @db.VarChar(128)
+  revision           Int                        @default(1)
+  syntheticOnly      Boolean                    @default(true) @map("synthetic_only")
+  createdAt          DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  subjects           SyntheticCaseSubject[]
+  sourceReferences   SyntheticCaseSourceRef[]
+  evidenceReferences SyntheticCaseEvidenceRef[]
+  auditEvents        SyntheticCaseAuditEvent[]
+  decisions          SyntheticDecisionRecord[]
+  relationsFrom      SyntheticCaseRelation[]    @relation("relation_from")
+  relationsTo        SyntheticCaseRelation[]    @relation("relation_to")
+
+  @@index([status, updatedAt])
+  @@map("synthetic_case")
+}
+
+model SyntheticCaseRelation {
+  id            String                    @id @default(uuid()) @db.Uuid
+  caseId        String                    @map("case_id") @db.Uuid
+  relatedCaseId String                    @map("related_case_id") @db.Uuid
+  relation      SyntheticCaseRelationKind
+  createdAt     DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  case          SyntheticCase             @relation("relation_from", fields: [caseId], references: [id], onDelete: Restrict)
+  relatedCase   SyntheticCase             @relation("relation_to", fields: [relatedCaseId], references: [id], onDelete: Restrict)
+
+  @@unique([caseId, relatedCaseId, relation])
+  @@map("synthetic_case_relation")
+}
+
+enum SyntheticCaseRelationKind {
+  DUPLICATE_OF
+  RELATED_TO
+}
+
+model SyntheticCaseSubject {
+  id           String          @id @default(uuid()) @db.Uuid
+  caseId       String          @map("case_id") @db.Uuid
+  sourceSystem String          @default("synthetic-test") @map("source_system") @db.VarChar(64)
+  kind         CaseSubjectKind
+  localId      String          @map("local_id") @db.VarChar(128)
+  revision     String          @default("synthetic:unspecified") @db.VarChar(128)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  case         SyntheticCase   @relation(fields: [caseId], references: [id], onDelete: Restrict)
+
+  @@unique([caseId, kind, localId, revision])
+  @@map("synthetic_case_subject")
+}
+
+model SyntheticCaseSourceRef {
+  id           String        @id @default(uuid()) @db.Uuid
+  caseId       String        @map("case_id") @db.Uuid
+  sourceSystem String        @default("synthetic-test") @map("source_system") @db.VarChar(64)
+  recordType   String        @map("record_type") @db.VarChar(128)
+  localId      String        @map("local_id") @db.VarChar(128)
+  revision     String        @default("synthetic:unspecified") @db.VarChar(128)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  case         SyntheticCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+
+  @@unique([caseId, sourceSystem, recordType, localId, revision])
+  @@map("synthetic_case_source_ref")
+}
+
+model SyntheticCaseEvidenceRef {
+  id             String        @id @default(uuid()) @db.Uuid
+  caseId         String        @map("case_id") @db.Uuid
+  evidenceKey    String        @map("evidence_key") @db.VarChar(128)
+  referenceKind  String        @default("SOURCE_RECORD_REF") @map("reference_kind") @db.VarChar(32)
+  sourceSystem   String        @default("synthetic-test") @map("source_system") @db.VarChar(64)
+  recordType     String        @map("record_type") @db.VarChar(128)
+  localId        String        @map("local_id") @db.VarChar(128)
+  sourceRevision String        @default("synthetic:unspecified") @map("source_revision") @db.VarChar(128)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  case           SyntheticCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+
+  @@unique([caseId, evidenceKey])
+  @@map("synthetic_case_evidence_ref")
+}
+
+model SyntheticCaseAuditEvent {
+  id                String           @id @default(uuid()) @db.Uuid
+  caseId            String?          @map("case_id") @db.Uuid
+  caseKey           String           @map("case_key") @db.VarChar(128)
+  action            CaseAuditAction
+  attemptedAction   CaseAction?      @map("attempted_action")
+  referenceKey      String?          @map("reference_key") @db.VarChar(128)
+  referenceType     String?          @map("reference_type") @db.VarChar(128)
+  referenceRevision String?          @map("reference_revision") @db.VarChar(128)
+  actorRef          String?          @map("actor_ref") @db.VarChar(128)
+  outcome           CaseAuditOutcome
+  syntheticOnly     Boolean          @default(true) @map("synthetic_only")
+  occurredAt        DateTime         @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  case              SyntheticCase?   @relation(fields: [caseId], references: [id], onDelete: Restrict)
+
+  @@index([caseKey, occurredAt])
+  @@index([caseId, occurredAt])
+  @@map("synthetic_case_audit_event")
+}
+
+model SyntheticEnforcementOperation {
+  id                     String                        @id @default(uuid()) @db.Uuid
+  idempotencyKey         String                        @unique @map("idempotency_key") @db.VarChar(128)
+  domain                 SyntheticEnforcementDomain
+  action                 SyntheticEnforcementAction
+  scope                  SyntheticEnforcementScope
+  targetReference        String                        @map("target_reference") @db.VarChar(128)
+  decisionReference      String                        @map("decision_reference") @db.VarChar(128)
+  policyVersionReference String                        @map("policy_version_reference") @db.VarChar(128)
+  expectedGeneration     Int                           @map("expected_generation")
+  status                 SyntheticEnforcementStatus    @default(PENDING)
+  attemptCount           Int                           @default(0) @map("attempt_count")
+  retryAt                DateTime?                     @map("retry_at") @db.Timestamptz(6)
+  supersededByKey        String?                       @map("superseded_by_key") @db.VarChar(128)
+  revision               Int                           @default(1)
+  syntheticOnly          Boolean                       @default(true) @map("synthetic_only")
+  createdAt              DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  receipts               SyntheticEnforcementReceipt[]
+  auditEvents            SyntheticEnforcementAudit[]
+
+  @@index([status, createdAt])
+  @@index([status, retryAt])
+  @@map("synthetic_enforcement_operation")
+}
+
+model SyntheticEnforcementReceipt {
+  id                 String                             @id @default(uuid()) @db.Uuid
+  operationId        String                             @map("operation_id") @db.Uuid
+  receiptKey         String                             @unique @map("receipt_key") @db.VarChar(128)
+  attemptNumber      Int                                @map("attempt_number")
+  adapterDomain      SyntheticEnforcementDomain         @map("adapter_domain")
+  outcome            SyntheticEnforcementReceiptOutcome
+  observedGeneration Int?                               @map("observed_generation")
+  effectReference    String?                            @map("effect_reference") @db.VarChar(128)
+  stateApplied       Boolean                            @default(false) @map("state_applied")
+  syntheticOnly      Boolean                            @default(true) @map("synthetic_only")
+  recordedAt         DateTime                           @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  operation          SyntheticEnforcementOperation      @relation(fields: [operationId], references: [id], onDelete: Restrict)
+
+  @@unique([operationId, attemptNumber, receiptKey])
+  @@index([operationId, recordedAt])
+  @@map("synthetic_enforcement_receipt")
+}
+
+model SyntheticEnforcementAudit {
+  id              String                               @id @default(uuid()) @db.Uuid
+  operationId     String?                              @map("operation_id") @db.Uuid
+  idempotencyKey  String                               @map("idempotency_key") @db.VarChar(128)
+  action          SyntheticEnforcementAuditAction
+  attemptedAction SyntheticEnforcementRequestedAction? @map("attempted_action")
+  actorReference  String?                              @map("actor_reference") @db.VarChar(128)
+  receiptKey      String?                              @map("receipt_key") @db.VarChar(128)
+  outcome         CaseAuditOutcome
+  syntheticOnly   Boolean                              @default(true) @map("synthetic_only")
+  occurredAt      DateTime                             @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  operation       SyntheticEnforcementOperation?       @relation(fields: [operationId], references: [id], onDelete: Restrict)
+
+  @@index([idempotencyKey, occurredAt])
+  @@index([operationId, occurredAt])
+  @@map("synthetic_enforcement_audit")
+}
+
+model SyntheticCommunityReportInbox {
+  id              String                               @id @default(uuid()) @db.Uuid
+  sourceService   String?                              @map("source_service") @db.VarChar(64)
+  sourceEventType String?                              @map("source_event_type") @db.VarChar(64)
+  sourceVersion   String?                              @map("source_version") @db.VarChar(16)
+  occurredAt      DateTime?                            @map("occurred_at") @db.Timestamptz(6)
+  eventRef        String                               @unique @map("event_ref") @db.VarChar(128)
+  reportRef       String                               @unique @map("report_ref") @db.VarChar(128)
+  communityRef    String                               @map("community_ref") @db.VarChar(128)
+  semanticHash    String                               @map("semantic_hash") @db.Char(64)
+  status          SyntheticCommunityIntakeStatus       @default(PENDING)
+  attempts        Int                                  @default(0)
+  nextAttemptAt   DateTime?                            @map("next_attempt_at") @db.Timestamptz(6)
+  leaseExpiresAt  DateTime?                            @map("lease_expires_at") @db.Timestamptz(6)
+  caseKey         String?                              @map("case_key") @db.VarChar(128)
+  caseRevision    Int?                                 @map("case_revision")
+  failureCode     String?                              @map("failure_code") @db.VarChar(64)
+  syntheticOnly   Boolean                              @default(true) @map("synthetic_only")
+  createdAt       DateTime                             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  events          SyntheticCommunityReportInboxEvent[]
+
+  @@index([status, nextAttemptAt, createdAt])
+  @@map("synthetic_community_report_inbox")
+}
+
+model SyntheticCommunityReportInboxEvent {
+  id          String                            @id @default(uuid()) @db.Uuid
+  inboxId     String                            @map("inbox_id") @db.Uuid
+  attempt     Int
+  eventType   SyntheticCommunityIntakeEventType @map("event_type")
+  failureCode String?                           @map("failure_code") @db.VarChar(64)
+  createdAt   DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
+  inbox       SyntheticCommunityReportInbox     @relation(fields: [inboxId], references: [id], onDelete: Restrict)
+
+  @@unique([inboxId, attempt, eventType])
+  @@index([inboxId, createdAt])
+  @@map("synthetic_community_report_inbox_event")
+}
+
+model SyntheticAppealLedger {
+  id                  String                      @id @default(uuid()) @db.Uuid
+  appealId            String                      @unique @map("appeal_id") @db.VarChar(128)
+  decisionId          String                      @map("decision_id") @db.VarChar(128)
+  requestRef          String                      @map("request_ref") @db.VarChar(128)
+  appellantRef        String                      @map("appellant_ref") @db.VarChar(128)
+  originalReviewerRef String                      @map("original_reviewer_ref") @db.VarChar(128)
+  assignedReviewerRef String?                     @map("assigned_reviewer_ref") @db.VarChar(128)
+  status              SyntheticAppealStatus
+  snapshot            Json
+  revision            Int                         @default(1)
+  syntheticOnly       Boolean                     @default(true) @map("synthetic_only")
+  createdAt           DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  auditEvents         SyntheticAppealAuditEvent[]
+
+  @@index([decisionId, createdAt])
+  @@index([status, updatedAt])
+  @@map("synthetic_appeal_ledger")
+}
+
+model SyntheticAppealAuditEvent {
+  id        String                     @id @default(uuid()) @db.Uuid
+  appealId  String                     @map("appeal_id") @db.Uuid
+  sequence  Int
+  action    SyntheticAppealAuditAction
+  actorRef  String                     @map("actor_ref") @db.VarChar(128)
+  outcome   String                     @db.VarChar(64)
+  createdAt DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  appeal    SyntheticAppealLedger      @relation(fields: [appealId], references: [id], onDelete: Restrict)
+
+  @@unique([appealId, sequence])
+  @@index([appealId, createdAt])
+  @@map("synthetic_appeal_audit_event")
+}
+
+// Authentication decisions contain no tokens or request bodies.
+model ServiceAccessAudit {
+  id          String   @id @default(uuid()) @db.Uuid
+  requestId   String   @map("request_id") @db.Uuid
+  serviceRef  String?  @map("service_ref") @db.VarChar(80)
+  operation   String   @db.VarChar(64)
+  source      String   @db.VarChar(64)
+  outcome     String   @db.VarChar(32)
+  occurredAt  DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  @@index([occurredAt])
+  @@map("service_access_audit")
+}
+
+model SyntheticLocalSourceInbox {
+  id             String   @id @default(uuid()) @db.Uuid
+  source         String   @db.VarChar(40)
+  reportRef      String   @map("report_ref") @db.VarChar(128)
+  scopeRef       String   @map("scope_ref") @db.VarChar(128)
+  messageRef     String?  @map("message_ref") @db.VarChar(128)
+  sourceRevision String?  @map("source_revision") @db.VarChar(128)
+  fingerprint    String   @db.Char(64)
+  submitterRef   String?  @map("submitter_ref") @db.VarChar(128)
+  status         String   @default("PENDING") @db.VarChar(24)
+  attempt        Int      @default(0)
+  leaseUntil     DateTime? @map("lease_until") @db.Timestamptz(6)
+  retryAt        DateTime? @map("retry_at") @db.Timestamptz(6)
+  caseKey        String?  @map("case_key") @db.VarChar(128)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  events         SyntheticLocalSourceInboxEvent[]
+
+  @@unique([source, reportRef])
+  @@index([status, retryAt])
+  @@map("synthetic_local_source_inbox")
+}
+
+model SyntheticLocalSourceInboxEvent {
+  id        String @id @default(uuid()) @db.Uuid
+  inboxId   String @map("inbox_id") @db.Uuid
+  attempt   Int
+  eventType String @map("event_type") @db.VarChar(24)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  inbox     SyntheticLocalSourceInbox @relation(fields: [inboxId], references: [id], onDelete: Restrict)
+
+  @@index([inboxId, createdAt])
+  @@map("synthetic_local_source_inbox_event")
+}
+
+model SyntheticTransportExpectation {
+  operationRef String @id @map("operation_ref") @db.VarChar(128)
+  generation Int
+  owner String @db.VarChar(40)
+  instances String[] 
+  receipts SyntheticTransportReceipt[]
+  @@map("synthetic_transport_expectation")
+}
+
+model SyntheticTransportReceipt {
+  id String @id @default(uuid()) @db.Uuid
+  operationRef String @map("operation_ref") @db.VarChar(128)
+  generation Int
+  instanceRef String @map("instance_ref") @db.VarChar(128)
+  outcome String @db.VarChar(24)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expectation SyntheticTransportExpectation @relation(fields: [operationRef], references: [operationRef], onDelete: Restrict)
+  @@unique([operationRef, generation, instanceRef, outcome], map: "synthetic_transport_receipt_outcome_key")
+  @@map("synthetic_transport_receipt")
+}
+
+// Local rehearsal state only. No domain authority or dispatch is represented.
+model SyntheticRolloutRehearsal {
+  ref          String @id @db.VarChar(96)
+  phase        String @db.VarChar(32)
+  revision     Int
+  generation   Int
+  observations Int
+  mismatches   Int
+  events       SyntheticRolloutEvent[]
+
+  @@map("synthetic_rollout_rehearsal")
+}
+
+model SyntheticRolloutEvent {
+  id           String @id @default(uuid()) @db.Uuid
+  rehearsalRef String @map("rehearsal_ref") @db.VarChar(96)
+  requestRef   String @map("request_ref") @db.VarChar(96)
+  fingerprint  String @db.Char(64)
+  action       String @db.VarChar(32)
+  legacyOutcome String? @map("legacy_outcome") @db.VarChar(32)
+  candidateOutcome String? @map("candidate_outcome") @db.VarChar(32)
+  phase        String @db.VarChar(32)
+  revision     Int
+  generation   Int
+  observations Int
+  mismatches   Int
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  rehearsal    SyntheticRolloutRehearsal @relation(fields: [rehearsalRef], references: [ref], onDelete: Restrict)
+
+  @@unique([rehearsalRef, requestRef])
+  @@unique([rehearsalRef, revision])
+  @@map("synthetic_rollout_event")
+}
+
+model SyntheticIdentityAccessAudit {
+  id           String @id @default(uuid()) @db.Uuid
+  requestRef   String @map("request_ref") @db.VarChar(128)
+  sourceSystem String @map("source_system") @db.VarChar(64)
+  purposeRef   String @map("purpose_ref") @db.VarChar(80)
+  outcome      String @db.VarChar(32)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([requestRef, createdAt])
+  @@map("synthetic_identity_access_audit")
+}
