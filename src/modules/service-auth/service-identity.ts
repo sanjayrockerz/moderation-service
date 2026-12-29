@@ -36,7 +36,9 @@ const workloadClaimsSchema = baseClaimsSchema
   .extend({
     service: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/),
     scope: z
-      .array(z.string().regex(/^moderation:[a-z-]+:(report|receipt)$/))
+      .array(
+        z.string().regex(/^moderation:[a-z-]+:(report|receipt|review|appeal)$/),
+      )
       .length(1),
     jti: z.uuid(),
   })
@@ -49,6 +51,10 @@ const requiredScope: Record<ServiceSource, string> = {
   "normal-group-chat": "moderation:normal-group-chat:report",
   "community-messaging": "moderation:community-messaging:report",
   realtime: "moderation:realtime:receipt",
+};
+const requiredOperationScope: Partial<Record<ServiceOperation, string>> = {
+  REVIEW_ANONYMOUS_CHAT_CASE: "moderation:anonymous-chat:review",
+  DECIDE_ANONYMOUS_CHAT_APPEAL: "moderation:anonymous-chat:appeal",
 };
 export interface TrustedServiceIdentity {
   readonly serviceRef: string;
@@ -141,7 +147,9 @@ export class ServiceIdentityService {
     try {
       if (
         identity.scopes
-          ? !identity.scopes.includes(requiredScope[source])
+          ? !identity.scopes.includes(
+              requiredOperationScope[operation] ?? requiredScope[source],
+            )
           : source !== "community-service"
       )
         return false;

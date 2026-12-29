@@ -24,7 +24,13 @@ export const serviceGrantSchema = z
           source === "community-service"
             ? "PROCESS_COMMUNITY_REPORT"
             : localSourceOperations[source];
-        if (grant.operations[0] !== expected)
+        const reviewerOperation =
+          source === "anonymous-chat" &&
+          [
+            "REVIEW_ANONYMOUS_CHAT_CASE",
+            "DECIDE_ANONYMOUS_CHAT_APPEAL",
+          ].includes(grant.operations[0]!);
+        if (grant.operations[0] !== expected && !reviewerOperation)
           ctx.addIssue({
             code: "custom",
             message: "operation must match source",
@@ -70,6 +76,11 @@ const environmentSchema = z
       .enum(["true", "false"])
       .default("false")
       .transform((value) => value === "true"),
+    ANONYMOUS_CHAT_CONNECTOR_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    ANON_READBACK_PRIVATE_KEY_PEM: optionalText,
     SERVICE_AUTH_PUBLIC_KEY_PEM: optionalText,
     SERVICE_AUTH_ISSUER: optionalText,
     SERVICE_AUTH_AUDIENCE: optionalText,
@@ -135,8 +146,12 @@ const environmentSchema = z
             grants.length ||
           (() => {
             const sources = grants
-              .flatMap((grant) => grant.sources)
-              .filter((source) => source !== "realtime");
+              .filter((grant) => grant.sources[0] !== "realtime")
+              .map((grant) =>
+                grant.sources[0] === "anonymous-chat"
+                  ? grant.operations[0]
+                  : grant.sources[0],
+              );
             return new Set(sources).size !== sources.length;
           })()
         )
