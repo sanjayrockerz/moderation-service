@@ -638,6 +638,50 @@ model SyntheticLocalSourceInboxEvent {
   @@map("synthetic_local_source_inbox_event")
 }
 
+model AnonymousChatSourceReport {
+  id String @id @default(uuid()) @db.Uuid
+  reportId String @unique @map("report_id") @db.Uuid
+  roomRef String @map("room_ref") @db.Uuid
+  messageRefs String[] @map("message_refs") @db.Uuid
+  category String @db.VarChar(32)
+  sourceRevision Int @map("source_revision")
+  sourceServiceRef String @map("source_service_ref") @db.VarChar(128)
+  caseId String @unique @map("case_id") @db.Uuid
+  fingerprint String @db.Char(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  findings AnonymousChatFinding[]
+  appeals AnonymousChatAppealRevision[]
+  @@map("anonymous_chat_source_report")
+}
+
+model AnonymousChatFinding {
+  id String @id @default(uuid()) @db.Uuid
+  reportId String @map("report_id") @db.Uuid
+  revision Int
+  outcome String @db.VarChar(24)
+  policyRef String @map("policy_ref") @db.Uuid
+  reviewerRef String @map("reviewer_ref") @db.Uuid
+  responsibleParty String? @map("responsible_party") @db.VarChar(32)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  report AnonymousChatSourceReport @relation(fields: [reportId], references: [reportId], onDelete: Restrict)
+  @@unique([reportId, revision])
+  @@map("anonymous_chat_finding")
+}
+
+model AnonymousChatAppealRevision {
+  id String @id @default(uuid()) @db.Uuid
+  reportId String @map("report_id") @db.Uuid
+  appealId String @map("appeal_id") @db.Uuid
+  expectedDecisionRevision Int @map("expected_decision_revision")
+  correction String @db.VarChar(16)
+  replacementFindingId String? @map("replacement_finding_id") @db.Uuid
+  reviewerRef String @map("reviewer_ref") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  report AnonymousChatSourceReport @relation(fields: [reportId], references: [reportId], onDelete: Restrict)
+  @@unique([reportId, appealId])
+  @@map("anonymous_chat_appeal_revision")
+}
+
 model SyntheticTransportExpectation {
   operationRef String @id @map("operation_ref") @db.VarChar(128)
   generation Int

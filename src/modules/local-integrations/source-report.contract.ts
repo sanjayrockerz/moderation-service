@@ -21,6 +21,8 @@ export type ReportSource = z.infer<typeof reportSourceSchema>;
 export const localOperationSchema = z.enum([
   "PROCESS_COMMUNITY_REPORT",
   "PROCESS_ANONYMOUS_CHAT_REPORT",
+  "REVIEW_ANONYMOUS_CHAT_CASE",
+  "DECIDE_ANONYMOUS_CHAT_APPEAL",
   "PROCESS_DM_REPORT",
   "PROCESS_GROUP_REPORT",
   "PROCESS_COMMUNITY_MESSAGE_REPORT",
